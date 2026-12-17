@@ -20,13 +20,12 @@ import maskills  # noqa: E402
 import maskills.core.optimizer as _opt_mod  # noqa: E402
 import maskills.core.skill_credit as _sc_mod  # noqa: E402
 import maskills.core.skill_operators as _so_mod  # noqa: E402
+from GRSE import maskills_format  # noqa: E402
 from maskills.config.base import LocomoConfig  # noqa: E402
 from maskills.core.policy import AgentPolicy  # noqa: E402
 from maskills.core.skills import SkillLibrary  # noqa: E402
 from maskills.experiments import locomo_percat  # noqa: E402
 from maskills.experiments.locomo import LocomoExperiment  # noqa: E402
-
-from GRSE import maskills_format  # noqa: E402
 
 
 def install_patches():

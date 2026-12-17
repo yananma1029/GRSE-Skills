@@ -34,7 +34,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from GRSE.client import SamplingLLMClient  # noqa: E402
 from GRSE.evaluate import build_env, task_key  # noqa: E402
-from maskills.envs.language.metrics import compute_qa_metrics, compute_qa_metrics_aliases  # noqa: E402
+from maskills.envs.language.metrics import compute_qa_metrics_aliases  # noqa: E402
 
 # The answer contract the agents receive (maskills/core/policy.py).
 FORMAT = ("Your FINAL answer must be the shortest faithful form of the answer (an entity name, "

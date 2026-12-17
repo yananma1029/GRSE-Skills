@@ -11,7 +11,7 @@ from typing import Tuple
 
 from maskills.core.base import BaseReward, Trajectory
 
-from .metrics import compute_qa_metrics, compute_qa_metrics_aliases
+from .metrics import compute_qa_metrics_aliases
 
 try:
     from human_eval.execution import check_correctness as _humaneval_check_correctness
