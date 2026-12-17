@@ -78,13 +78,15 @@ def transitions(before, after, keys):
 
 
 def hotpotqa_rows(root, actor, methods):
-    evals = eval_scores(root / f"experiments/eval/hotpotqa_test500_{actor}_s42.json")
     def as_tuple(lib):
         return {q: (s["reward"], abstains(s.get("answer")), None) for q, s in lib.items()}
-    empty = as_tuple(evals["empty"])
+    def evals(method):  # written by scripts/run_main.sh; the empty library is in the GRSE file
+        path = root / f"experiments/eval/hotpotqa_test500_{method}_{actor}_s42.json"
+        return eval_scores(path) if path.exists() else {}
+    empty = as_tuple(evals("grse")["empty"])
     for m in methods:
-        if m in evals:
-            after = as_tuple(evals[m])
+        if m in evals(m):
+            after = as_tuple(evals(m)[m])
             yield m, transitions(empty, after, sorted(set(empty) & set(after)))
 
 

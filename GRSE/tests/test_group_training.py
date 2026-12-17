@@ -461,3 +461,14 @@ def test_zero_variance_filter_skips_critic_for_flat_groups(tmp_path):
     # Demo groups score [1, 0, 0, 0]: every group has contrast, none filtered.
     assert stats["grpo_filtered_groups"] == 0
     assert stats["grpo_credit_questions"] == stats["grpo_questions"]
+
+
+def test_independent_rollouts_options():
+    # G=4 with independent credit keeps the rollouts but excludes the other no-contrast ablations
+    assert GroupConfig(independent_rollouts=True).independent_rollouts
+    with pytest.raises(ValueError):
+        GroupConfig(independent_rollouts=True, group_filter="zero_variance")
+    with pytest.raises(ValueError):
+        GroupConfig(independent_rollouts=True, rollouts_per_question=1, single_rollout=True)
+    assert "independent_rollouts" not in GroupConfig().cache_options()
+    assert GroupConfig(independent_rollouts=True).cache_options()["independent_rollouts"] is True

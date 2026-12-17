@@ -31,10 +31,6 @@ Two entry points, matching the two halves of the paper:
       )
       trainer.train()
 
-* **On-disk ``SKILL.md`` evolution** (GAIA) — the library is a directory the
-  agent reads and the optimizer edits; see :mod:`maskills.skill_lib` and
-  ``scripts/maskills_train_iter.py``.
-
 The CTDE substrate underneath (trajectory collection, centralized critic,
 language policy-gradient optimizer) originates in LangMARL
 (https://github.com/DaRL-GenAI/LangMARL) and is vendored here under
@@ -47,7 +43,6 @@ __version__ = "1.0.0"
 # Configuration
 from maskills.config.base import (
     BaseConfig,
-    GaiaConfig,
     LanguageTaskConfig,
     LocomoConfig,
 )
@@ -84,9 +79,6 @@ from maskills.envs import list_envs, make_env, register_env
 from maskills.llm.client import LLMClient
 from maskills.llm.token_tracker import TokenTracker
 
-# On-disk SKILL.md library pipeline (GAIA)
-from maskills.skill_lib import apply_ops, load_lib, snapshot_lib
-
 # Store
 from maskills.store import LocalStore, PolicyCheckpoint, RunLogger, TrajectoryStore
 
@@ -104,7 +96,6 @@ from maskills.trainer.skill_evolution import OperatorSchedule, SkillEvolutionTra
 _CONFIG_CLASSES = {
     "language": LanguageTaskConfig,
     "locomo": LocomoConfig,
-    "gaia": GaiaConfig,
 }
 
 
@@ -172,9 +163,6 @@ __all__ = [
     "render_skill_library",
     "detect_invoked_skills",
     "build_skill_trace",
-    "load_lib",
-    "apply_ops",
-    "snapshot_lib",
     # Core abstractions
     "Trajectory",
     "BaseEnvironment",
@@ -191,7 +179,6 @@ __all__ = [
     "BaseConfig",
     "LanguageTaskConfig",
     "LocomoConfig",
-    "GaiaConfig",
     "LLMConfig",
     "get_llm_config",
     "list_available_models",

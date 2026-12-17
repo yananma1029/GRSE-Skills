@@ -46,6 +46,7 @@ def _chat_messages_temp0(self, messages, max_tokens=None):
         params.pop("temperature", None)
     else:
         params["max_tokens"] = max_tokens
+    params.update(self.config.extra_params or {})
     try:
         resp = _llm_client_mod._create_with_retry(
             self._client.chat.completions.create, **params,
@@ -1106,6 +1107,8 @@ def run(args, project_root: Path) -> list:
     category_name = CATEGORY_NAMES[category]
     suffix = "" if args.ablation == "none" else f"_abl-{args.ablation}"
     exp_name = f"locomo_percat_cat{category}_{category_name}{suffix}"
+    if getattr(args, "exp_tag", ""):
+        exp_name += f"_{args.exp_tag}"
     ckpt_dir = project_root / "experiments" / f"ckpt_{exp_name}"
 
     config_path = project_root / "configs" / "locomo" / "qa_locomo_decentralized.json"

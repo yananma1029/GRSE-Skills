@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-task skill transfer (Qwen3.8 actor): do learned skills fit only their task?
+# Cross-task skill transfer (paper table tab:transfer; Qwen3.8 actor): do learned skills fit only their task?
 #   h2l  the final HotpotQA libraries (GRSE and MASkills, seeds 42 43 44) tested on every
 #        LoCoMo category, next to the empty library
 #   l2h  the final LoCoMo multi-hop libraries (GRSE and MASkills, seeds 42 43 44) tested on the

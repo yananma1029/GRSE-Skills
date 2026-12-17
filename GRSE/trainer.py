@@ -155,6 +155,12 @@ class GroupSkillTrainer(SkillEvolutionTrainer):
         base = {a: p.copy() for a, p in self.checkpoint.get_policies().items()}
         self.run_logger.iteration_start(iteration, {a: str(p) for a, p in base.items()})
         groups = self._collect_groups(base, iteration)
+        if self.group_config.independent_rollouts:
+            # Same rollouts, no contrast: every rollout becomes its own group.
+            groups = [RolloutGroup.build(f"{g.group_id}-r{i}", [t], self.group_config.epsilon)
+                      for g in groups for i, t in enumerate(g.trajectories)]
+            self.run_logger.info(f"Independent-rollout control: {len(groups)} single-rollout "
+                                 "groups go to the critic")
         informative = [g for g in groups if self._keep_for_credit(g)]
         if len(informative) < len(groups):
             self.run_logger.info(f"GRPO filter ({self.group_config.group_filter}): "

@@ -1,0 +1,8 @@
+{
+  "name": "gemini-3.8-flash",
+  "model_string": "gemini-3.8-flash",
+  "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+  "api_key_env_var": "GEMINI_API_KEY",
+  "max_tokens": 4096,
+  "extra_params": {"reasoning_effort": "none"}
+}

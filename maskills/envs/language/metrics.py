@@ -111,3 +111,20 @@ def compute_qa_metrics(prediction: str, ground_truth: str) -> Dict[str, float]:
     out["em"] = exact_match(prediction, ground_truth)
     out["bleu"] = bleu_score(prediction, ground_truth)
     return out
+
+
+def compute_qa_metrics_aliases(prediction: str, ground_truth: str,
+                               aliases=None) -> Dict[str, float]:
+    """``compute_qa_metrics`` against the gold answer and its aliases.
+
+    Returns the metrics of the reference with the highest F1 (official MuSiQue
+    scoring). Without aliases this is exactly ``compute_qa_metrics``.
+    """
+    best = compute_qa_metrics(prediction, ground_truth)
+    for alias in aliases or []:
+        if not alias:
+            continue
+        cand = compute_qa_metrics(prediction, alias)
+        if cand["f1"] > best["f1"]:
+            best = cand
+    return best

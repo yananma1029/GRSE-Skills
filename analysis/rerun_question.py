@@ -7,7 +7,7 @@ GRSE.evaluate).
     python analysis/rerun_question.py --config configs/runtime/test500_qwen_s42.json \
         --library experiments/grpo/runs/<run>/checkpoints/iter_5 --questions qa_00150 --out case.json
     python analysis/rerun_question.py --config configs/runtime/cat4_grse_qwen_s42.json \
-        --library configs/grse/robustness/seeds/perturbed/grpo --questions conv-47__qa_0149 --out case.json
+        --library configs/grse/robustness/seeds/generic/grpo --questions conv-26__qa_0121 --out case.json
 
 --config is a run config with the server URLs filled in (configs/runtime/, written by the
 scripts/run_*.sh scripts). Decoding is greedy unless --temperature is given.

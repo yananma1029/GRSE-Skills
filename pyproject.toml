@@ -27,15 +27,12 @@ dependencies = [
 "Based on (MASkills)" = "https://github.com/DaRL-GenAI/MASkills"
 
 [project.optional-dependencies]
-# GAIA attachment parsing (xlsx / pdf / docx / pptx). GAIA's SEARCH and BROWSE
-# tools speak to Tavily over urllib and need only TAVILY_API_KEY.
-gaia = ["openpyxl", "pdfplumber", "python-docx", "python-pptx"]
-# HotpotQA / MATH / HumanEval: F1 and BLEU metrics, the sympy sandbox, and the
-# MediaWiki search client behind the wiki search tool.
-language = ["nltk", "sympy", "requests"]
+# HotpotQA / MuSiQue / LoCoMo / PhantomWiki: F1 and BLEU metrics, the sympy sandbox, the
+# MediaWiki search client, and the dataset download (huggingface_hub, pyarrow).
+language = ["nltk", "sympy", "requests", "huggingface_hub", "pyarrow"]
 # Analysis scripts and plots.
 analysis = ["matplotlib", "numpy", "scipy", "pandas", "jupyter"]
-all = ["grse[gaia,language,analysis]"]
+all = ["grse[language,analysis]"]
 dev = ["pytest", "pytest-cov", "ruff", "mypy", "pre-commit"]
 
 [project.scripts]

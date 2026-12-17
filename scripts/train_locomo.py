@@ -91,6 +91,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="give the retriever the full conversation instead of a "
                           "session index plus grep; ~4x the input tokens per "
                           "rollout, and off in the paper's runs")
+    p.add_argument("--exp-tag", default="",
+                   help="suffix for exp_name and the checkpoint dir, so repeats can "
+                        "run at the same time without sharing a directory")
     p.add_argument("--resume-run-id", default="",
                    help="reuse an existing run_id under experiments/runs/ so "
                         "training continues from its latest checkpoint")

@@ -55,7 +55,7 @@ def main():
             evals = eval_scores(root / "experiments/eval/transfer_l2h.json")
             per_lib = {name: {q: s["reward"] for q, s in lib.items()} for name, lib in evals.items()}
             for m in METHODS:
-                per_seed = [eval_scores(root / f"experiments/eval/hotpotqa_test500_qwen_s{s}.json")[m]
+                per_seed = [eval_scores(root / f"experiments/eval/hotpotqa_test500_{m}_qwen_s{s}.json")[m]
                             for s in args.seeds]
                 cells[m, "in-domain", col] = mean_sd(100 * fmean(x["reward"] for x in d.values()) for d in per_seed)
         else:

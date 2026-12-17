@@ -1,12 +1,10 @@
 """Every entry point must still load after a refactor.
 
 Two sets are covered. The drivers in ``scripts/`` are the reproduction entry
-points for the paper and they import each other as well as the package
-(``maskills_eval`` reuses ``maskills_train_iter``'s rollout, which in turn
-drives ``maskills.envs.gaia.tools``). The GAIA and wiki-search modules inside
-the package double as standalone CLIs and are imported lazily by their
-environments, so nothing else would catch a broken import until an hour into a
-training run.
+points for the paper and they import each other as well as the package. The
+wiki-search module inside the package doubles as a standalone CLI and is
+imported lazily by its environment, so nothing else would catch a broken import
+until an hour into a training run.
 
 A script with a CLI is checked with ``--help``, which runs every import and
 exits before doing any work. A script without one is imported, which is only
@@ -28,7 +26,7 @@ SCRIPTS = sorted((REPO_ROOT / "scripts").glob("*.py"))
 
 #: The scripts refuse to start without these; the values are never used because
 #: no script reaches a network call during --help or import.
-DUMMY_ENV = {"OPENAI_API_KEY": "dummy", "TAVILY_API_KEY": "dummy"}
+DUMMY_ENV = {"OPENAI_API_KEY": "dummy"}
 
 
 def _optional_dependency(exc: BaseException) -> str | None:
@@ -75,9 +73,6 @@ def test_script_loads(script: pathlib.Path):
 #: Package modules that are only ever imported lazily, by the environment that
 #: needs them, and that also run standalone as ``python -m <module>``.
 LAZY_MODULES = [
-    "maskills.envs.gaia.single_agent",
-    "maskills.envs.gaia.tools",
-    "maskills.envs.gaia.decentralized",
     "maskills.envs.language.search_wiki",
 ]
 
@@ -93,23 +88,3 @@ def test_lazy_module_loads(module: str):
         pytest.skip(f"optional dependency not installed: {missing}")
     assert "Traceback" not in result.stderr, result.stderr[-2000:]
     assert result.returncode == 0, result.stderr[-2000:]
-
-
-def test_gaia_modules_do_not_exit_on_import_without_keys(monkeypatch):
-    """Importing the GAIA modules must not kill the process.
-
-    They used to check for OPENAI_API_KEY / TAVILY_API_KEY at module scope,
-    which was fine while they lived in scripts/ and is a landmine now that the
-    environment imports them. The check moved into ``require_api_keys()``.
-    """
-    import importlib
-
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
-    for name in LAZY_MODULES:
-        importlib.reload(importlib.import_module(name))
-
-    from maskills.envs.gaia._keys import require_api_keys
-
-    with pytest.raises(SystemExit, match="OPENAI_API_KEY"):
-        require_api_keys()

@@ -36,9 +36,9 @@ def main(argv=None):
         return run_demo(args.output or "experiments/grpo_demo")
     data = json.loads(Path(args.config).read_text())
     env_name = data.get("env", "language")
-    classes = {"language": LanguageTaskConfig, "locomo": LocomoConfig}
+    classes = {"language": LanguageTaskConfig, "locomo": LocomoConfig, "phantomwiki": LocomoConfig}
     if env_name not in classes:
-        raise ValueError("This runner supports language and locomo environments")
+        raise ValueError("This runner supports the language, locomo and phantomwiki environments")
     base_data = dict(data["base"])
     base_data.update(skill_evolution=True, inject_skill_library=False)
     if args.output:
@@ -91,7 +91,7 @@ def main(argv=None):
             from maskills.experiments.hotpotqa import _CENTRALIZED_ROLES
             for agent, policy in policies.items():
                 policy.role = _CENTRALIZED_ROLES[agent]
-        elif env_name == "locomo":
+        elif env_name in ("locomo", "phantomwiki"):
             for index, (agent, policy) in enumerate(policies.items()):
                 policy.role = env._role_for(agent, index)
         if args.init_skills != "empty":

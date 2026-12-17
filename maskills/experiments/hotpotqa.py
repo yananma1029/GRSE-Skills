@@ -1,6 +1,6 @@
 """HotpotQA skill-evolution run.
 
-Unlike GAIA, the library here lives in memory: each agent's ``SkillLibrary``
+The library here lives in memory: each agent's ``SkillLibrary``
 is part of its policy, and :class:`~maskills.trainer.skill_evolution.SkillEvolutionTrainer`
 runs all the iterations in one process, applying the four operators under
 skill-level credit with a validation gate between them.

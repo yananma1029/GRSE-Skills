@@ -11,7 +11,7 @@ from typing import Tuple
 
 from maskills.core.base import BaseReward, Trajectory
 
-from .metrics import compute_qa_metrics
+from .metrics import compute_qa_metrics, compute_qa_metrics_aliases
 
 try:
     from human_eval.execution import check_correctness as _humaneval_check_correctness
@@ -112,8 +112,9 @@ class VerifiedRewardGenerator(BaseReward):
             # evaluator — always computed (cheap, no LLM).
             metrics = {}
             try:
-                metrics = compute_qa_metrics(
+                metrics = compute_qa_metrics_aliases(
                     final_answer or "", task.get("ground_truth", ""),
+                    (task.get("metadata") or {}).get("answer_aliases"),
                 )
                 trajectory.metadata["qa_metrics"] = metrics
             except Exception:  # metrics never fail the run

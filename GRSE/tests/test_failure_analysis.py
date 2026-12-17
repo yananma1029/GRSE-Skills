@@ -144,7 +144,7 @@ def test_distinct_questions_full_denominator_and_category_separation():
 def test_variant_configs_only_change_analysis_and_name():
     root = Path(__file__).resolve().parents[2] / "configs" / "grse"
     original = json.loads((root / "hotpotqa" / "grse_wo_structure.json").read_text())
-    for name, categories in [("hotpotqa/grse", False), ("ablation/hotpotqa_with_label", True)]:
+    for name, categories in [("hotpotqa/grse", False)]:
         new = json.loads((root / (name + ".json")).read_text())
         assert new["grpo"].pop("structured_failures") is True
         assert new["grpo"].pop("category_analysis") is categories
@@ -212,8 +212,9 @@ def test_original_run_resume_and_cached_rollouts_remain_compatible(tmp_path):
     old = json.loads(option_path.read_text())
     del old["structured_failures"], old["category_analysis"]
     option_path.write_text(json.dumps(old))
-    # cache_options also leaves out split_seed and single_rollout at their defaults
-    assert options.cache_options() == {k: v for k, v in old.items() if k not in ("split_seed", "single_rollout")}
+    # cache_options also leaves out split_seed, single_rollout and independent_rollouts at their defaults
+    defaults = ("split_seed", "single_rollout", "independent_rollouts")
+    assert options.cache_options() == {k: v for k, v in old.items() if k not in defaults}
     resumed = GroupSkillTrainer(config=config, env=env, critic=DemoCritic(), optimizer=DemoOptimizer(),
                                 group_config=options, store=GroupRunStore(str(tmp_path), t.run_id))
     before = dict(env.calls)

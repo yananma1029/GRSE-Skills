@@ -23,6 +23,8 @@ class SamplingLLMClient(LLMClient):
         params[limit_key] = max_tokens or self.config.max_tokens
         if self.temperature is not None:
             params["temperature"] = self.temperature
+        # Provider-specific request options from the LLM config (e.g. reasoning_effort).
+        params.update(self.config.extra_params or {})
         response = _create_with_retry(self.raw_client.chat.completions.create, **params)
         usage = getattr(response, "usage", None)
         tokens = {"input": getattr(usage, "prompt_tokens", 0) or 0,

@@ -92,6 +92,10 @@ class LocomoTaskLoader:
                     ground_truth = qa.get("adversarial_answer", "")
                 else:
                     ground_truth = qa.get("answer", "")
+                if category == 3:
+                    # Keep the graded first ``;``-segment, the same cut the grader
+                    # makes (F1 and BLEU unchanged), so critic/optimizer see what is graded.
+                    ground_truth = str(ground_truth).split(";")[0].strip()
 
                 self.tasks.append({
                     "task_id": f"{sample_id}__qa_{qa_idx:04d}",

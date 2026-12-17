@@ -8,7 +8,7 @@ so they are comparable with the skill libraries:
 - same questions as GRSE.evaluate (configs/grse/hotpotqa/test500.json),
 - same passages in the prompt (distractor setting, as the agents see them),
 - same answer-format instruction as the agents' role (shortest faithful form),
-- same metric (upstream HotpotQA token F1 via compute_qa_metrics).
+- same metric (upstream HotpotQA token F1; on MuSiQue the best F1 over the answer and its aliases).
 
 Method settings follow AFlow's description: CoT-SC samples 5 answers and takes
 the majority; Self-Refine runs at most 3 feedback/refine rounds. Everything is
@@ -34,7 +34,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from GRSE.client import SamplingLLMClient  # noqa: E402
 from GRSE.evaluate import build_env, task_key  # noqa: E402
-from maskills.envs.language.metrics import compute_qa_metrics  # noqa: E402
+from maskills.envs.language.metrics import compute_qa_metrics, compute_qa_metrics_aliases  # noqa: E402
 
 # The answer contract the agents receive (maskills/core/policy.py).
 FORMAT = ("Your FINAL answer must be the shortest faithful form of the answer (an entity name, "
@@ -137,7 +137,8 @@ def main(argv=None):
             except Exception as exc:  # noqa: BLE001
                 print(f"  {task_key(task)} failed: {type(exc).__name__}: {exc}", flush=True)
                 return task_key(task), {"error": f"{type(exc).__name__}: {exc}"[:300]}
-            metrics = compute_qa_metrics(answer, task.get("ground_truth", ""))
+            metrics = compute_qa_metrics_aliases(answer, task.get("ground_truth", ""),
+                                                 (task.get("metadata") or {}).get("answer_aliases"))
             return task_key(task), {"reward": metrics["f1"], "em": metrics["em"], "answer": answer,
                                     "gold": task.get("ground_truth", ""), "calls": calls, "tokens": tokens}
 

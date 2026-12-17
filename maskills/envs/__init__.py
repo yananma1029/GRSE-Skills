@@ -1,8 +1,8 @@
 """Environment registry and plugin system.
 
 Environments register themselves with the ``@register_env(...)`` decorator at
-import time. The three benchmarks the paper uses — ``language`` (HotpotQA /
-MATH / HumanEval), ``locomo`` and ``gaia`` — are imported lazily on the first
+import time. The built-in environments — ``language`` (HotpotQA / MuSiQue /
+MATH / HumanEval), ``locomo`` and ``phantomwiki`` — are imported lazily on the first
 :func:`make_env` or :func:`list_envs` call, so a task whose optional
 dependencies are missing degrades to a useful error instead of vanishing from
 the registry.
@@ -15,7 +15,7 @@ from ..core.base import BaseEnvironment
 _ENV_REGISTRY: dict[str, type[BaseEnvironment]] = {}
 
 #: Built-in environments -> the optional extra providing their dependencies.
-_BUILTINS = {"language": "language", "locomo": "language", "gaia": "gaia"}
+_BUILTINS = {"language": "language", "locomo": "language", "phantomwiki": "language"}
 
 #: name -> why it could not be imported, for a useful make_env() error.
 _UNAVAILABLE: dict[str, str] = {}

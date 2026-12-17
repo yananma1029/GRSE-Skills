@@ -48,6 +48,7 @@ def _chat_messages_temp0(self, messages, max_tokens=None):
         params.pop("temperature", None)
     else:
         params["max_tokens"] = max_tokens
+    params.update(self.config.extra_params or {})
 
     try:
         response = _llm_client._create_with_retry(

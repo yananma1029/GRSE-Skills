@@ -5,6 +5,8 @@
 #              (default http://localhost:18001/v1)
 #   GEMMA_URL  Gemma-4-31B: actor for --actor gemma (default http://localhost:18002/v1)
 #   OPENAI_API_KEY is passed to the servers; local vLLM servers accept any value.
+#   GEMINI_API_KEY  Google AI Studio key, needed only for --actor gemini (Gemini 3.8 Flash
+#              through the OpenAI-compatible Gemini API, thinking off; configs/llm/gemini-3.8-flash.json).
 #
 # Every run config is written to configs/runtime/ from a template in configs/grse/:
 # the seed, the actor and the server URLs are filled in, nothing else changes.
@@ -20,12 +22,13 @@ export MASKILLS_LLM_TIMEOUT=${MASKILLS_LLM_TIMEOUT:-600}   # greedy evaluation c
 RUNTIME=configs/runtime
 mkdir -p "$RUNTIME" logs experiments/eval
 
-# llm_config <qwen|gemma>: path of that model's LLM config with the server URL filled in
+# llm_config <qwen|gemma|gemini>: path of that model's LLM config with the server URL filled in
 llm_config() {
   local out="$RUNTIME/llm_$1.json"
   case $1 in
-    qwen)  sed "s#http://localhost:18001/v1#$QWEN_URL#" configs/llm/qwen3.8-27b-local.json > "$out" ;;
-    gemma) sed "s#http://localhost:18002/v1#$GEMMA_URL#" configs/llm/gemma-4-31b-local.json > "$out" ;;
+    qwen)   sed "s#http://localhost:18001/v1#$QWEN_URL#" configs/llm/qwen3.8-27b-local.json > "$out" ;;
+    gemma)  sed "s#http://localhost:18002/v1#$GEMMA_URL#" configs/llm/gemma-4-31b-local.json > "$out" ;;
+    gemini) cp configs/llm/gemini-3.8-flash.json "$out" ;;
     *) echo "unknown actor $1" >&2; return 1 ;;
   esac
   echo "$out"
@@ -33,9 +36,9 @@ llm_config() {
 
 # run_config <template> <seed> <actor> <smoke 0|1>: path of a run config built from <template>.
 #   seed 42 is the template's own seed; another seed is written to grpo.seed and appended
-#   to exp_name as _s<seed>. Actor gemma replaces base.actor_llm with the Gemma config and
-#   appends _gemma to exp_name (critic and optimizer stay Qwen3.8). Smoke shrinks the run
-#   to 1 iteration and a few questions.
+#   to exp_name as _s<seed>. Actor gemma (gemini) replaces base.actor_llm with the Gemma
+#   (Gemini) config and appends _gemma (_gemini) to exp_name; critic and optimizer stay
+#   Qwen3.8. Smoke shrinks the run to 1 iteration and a few questions.
 run_config() {
   local template=$1 seed=$2 actor=$3 smoke=$4
   local out="$RUNTIME/$(basename "${template%.json}")_${actor}_s${seed}$([ "$smoke" = 1 ] && echo _smoke).json"
@@ -48,6 +51,9 @@ if actor == "gemma":
     gemma = json.load(open("configs/llm/gemma-4-31b-local.json"))
     c["base"]["exp_name"] += "_gemma"
     c["base"]["actor_llm"] = {k: gemma[k] for k in ("name", "model_string", "base_url", "api_key", "max_tokens")}
+elif actor == "gemini":
+    c["base"]["exp_name"] += "_gemini"
+    c["base"]["actor_llm"] = json.load(open("configs/llm/gemini-3.8-flash.json"))
 if seed != 42:
     c["grpo"]["seed"] = seed
     c["base"]["exp_name"] += f"_s{seed}"
@@ -65,6 +71,16 @@ PY
 # check_server <url>: stop early if a model server does not answer
 check_server() {
   curl -s -m 10 "$1/models" | grep -q '"id"' || { echo "model server not reachable: $1" >&2; exit 1; }
+}
+
+# check_actor <qwen|gemma|gemini>: the actor's server (or API key) is available
+check_actor() {
+  case $1 in
+    qwen) ;;
+    gemma) check_server "$GEMMA_URL" ;;
+    gemini) [ -n "${GEMINI_API_KEY:-}" ] || { echo "set GEMINI_API_KEY for --actor gemini" >&2; exit 1; } ;;
+    *) echo "unknown actor $1" >&2; exit 1 ;;
+  esac
 }
 
 # run <log> <command...>: run a command into logs/<log>; sets RUN_ID from the "... run: <id>" line

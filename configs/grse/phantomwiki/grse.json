@@ -1,0 +1,50 @@
+{
+  "env": "phantomwiki",
+  "base": {
+    "exp_name": "grpo_phantomwiki_structured",
+    "benchmark_path": "env/phantomwiki",
+    "experiment_dir": "experiments/grpo",
+    "architecture": "decentralized",
+    "main_agent": "agent_2",
+    "num_agents": 2,
+    "num_iterations": 5,
+    "trajectories_per_iteration": 24,
+    "n_val": 120,
+    "n_test": 306,
+    "max_workers": 32,
+    "optimizer_workers": 16,
+    "llm": {
+      "name": "qwen3.8-27b",
+      "model_string": "Qwen/Qwen3.8-27B",
+      "base_url": "http://localhost:18001/v1",
+      "api_key": "EMPTY",
+      "max_tokens": 4096
+    },
+    "max_grep_calls": 10,
+    "grep_max_lines": 30,
+    "answer_brevity_hint": false,
+    "eval_test_every_iter": false,
+    "skill_eval_delta": 0.02,
+    "refine_every": 1,
+    "induct_every": 1,
+    "consolidate_every": 2,
+    "prune_every": 3,
+    "max_skills_per_agent": 4,
+    "evolve_role": false,
+    "hard_trajectory_threshold": 0.5
+  },
+  "grpo": {
+    "rollouts_per_question": 4,
+    "questions_per_iteration": 24,
+    "selection_mode": "all",
+    "temperature": null,
+    "eval_temperature": 0.0,
+    "prompt_profile": "default",
+    "validation_rollouts": 1,
+    "bootstrap_empty": false,
+    "seed": 42,
+    "validation_mode": "independent",
+    "structured_failures": true,
+    "category_analysis": false
+  }
+}

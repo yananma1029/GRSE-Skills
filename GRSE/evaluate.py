@@ -33,7 +33,7 @@ from .client import SamplingLLMClient
 def build_env(config_path, temperature):
     data = json.loads(Path(config_path).read_text())
     env_name = data.get("env", "language")
-    classes = {"language": LanguageTaskConfig, "locomo": LocomoConfig}
+    classes = {"language": LanguageTaskConfig, "locomo": LocomoConfig, "phantomwiki": LocomoConfig}
     base = dict(data["base"])
     base.update(skill_evolution=True, inject_skill_library=False)
     config = classes[env_name].from_dict(base)

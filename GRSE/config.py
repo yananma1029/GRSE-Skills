@@ -34,12 +34,18 @@ class GroupConfig:
     # Ablation: one rollout per question, so there is no group contrast (every
     # advantage is 0). Everything else, including the critic prompt, is unchanged.
     single_rollout: bool = False
+    # Ablation (G=4, independent credit): keep G rollouts per question, but send
+    # each rollout to the critic as its own one-trajectory group, so the critic
+    # sees the same executions without any within-question contrast.
+    independent_rollouts: bool = False
 
     def cache_options(self):
         """Keep pre-analysis rollout fingerprints valid for the original mode."""
         options = asdict(self)
         if not self.single_rollout:  # absent in runs from before the ablation existed
             options.pop("single_rollout")
+        if not self.independent_rollouts:  # absent in runs from before this ablation existed
+            options.pop("independent_rollouts")
         # Runs from before split_seed existed split with `seed`, which was 42 for them.
         if self.split_seed == 42:
             options.pop("split_seed")
@@ -62,6 +68,8 @@ class GroupConfig:
                 raise ValueError("single_rollout requires rollouts_per_question=1")
         elif self.rollouts_per_question < 2:
             raise ValueError("Group-relative training needs at least two rollouts")
+        if self.independent_rollouts and (self.single_rollout or self.group_filter != "none"):
+            raise ValueError("independent_rollouts excludes single_rollout and group filters")
         for name in ("questions_per_iteration", "credit_question_batch_size"):
             value = getattr(self, name)
             if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 1):

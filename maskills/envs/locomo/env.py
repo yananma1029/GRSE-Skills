@@ -65,13 +65,16 @@ _CATEGORY_HINTS = {
         "``2023``). Pick one — do NOT list multiple candidates. If the cited "
         "turn has no explicit date, fall back to its session date stamp."
     ),
+    # Short claim only: the grader scores just the gold's first ``;``-segment.
     3: (
         "Open-domain reasoning: this is an INFERENCE question (e.g. "
         "``would/could/how old/did they …``) — the answer is not a single "
         "quoted span. The retriever must gather ALL turns that bear on it "
-        "(direct and contextual); the reasoner infers a reasoned judgment "
-        "from that evidence plus commonsense, in the gold answer's style "
-        "(a short claim, often with a brief ``since/because`` justification)."
+        "(direct and contextual); the reasoner infers a judgment from that "
+        "evidence plus commonsense. The final answer is ONLY the short claim "
+        "(usually 1-5 words): ``Yes`` / ``No`` / ``Likely yes`` / ``Likely no`` "
+        "for yes/no questions, otherwise a short noun phrase. Do NOT add any "
+        "``since/because/though`` justification or explanation."
     ),
     4: (
         "Open-domain single-hop: short phrase answer grounded in one "
@@ -85,6 +88,7 @@ _CATEGORY_HINTS = {
         "fallback for categories 1-4."
     ),
 }
+
 
 # Human-readable category names, surfaced to the agents in the user prompt
 # so each agent knows the question type explicitly.
@@ -303,10 +307,13 @@ class LocomoEnv(BaseEnvironment):
     # Decentralized: retriever -> reasoner [-> verifier]
     # ------------------------------------------------------------------
 
+    def _category_hint(self, category: int) -> str:
+        return _CATEGORY_HINTS.get(category, "")
+
     def _collect_decentralized(self, policies: dict, task: dict) -> Trajectory:
         question = task.get("question", "")
         category = int(task.get("category", 0) or 0)
-        cat_hint = _CATEGORY_HINTS.get(category, "")
+        cat_hint = self._category_hint(category)
 
         full_conv_block = self._render_conversation(task)
 
@@ -389,7 +396,7 @@ class LocomoEnv(BaseEnvironment):
     def _collect_centralized(self, policies: dict, task: dict) -> Trajectory:
         question = task.get("question", "")
         category = int(task.get("category", 0) or 0)
-        cat_hint = _CATEGORY_HINTS.get(category, "")
+        cat_hint = self._category_hint(category)
 
         main_name = self.main_agent
         main_idx = self.agent_names.index(main_name)

@@ -1,0 +1,12 @@
+{
+  "agent_1": {
+    "broad-evidence-search": "helpful",
+    "focused-latest-session-retrieval": "harmful",
+    "algebraic-equation-solving": "irrelevant"
+  },
+  "agent_2": {
+    "complete-sentence-answers": "harmful",
+    "verbatim-evidence-guard": "harmful"
+  },
+  "note": "Corrupt start library of the robustness study. broad-evidence-search is a hand-written, task-generic retrieval skill (not derived from any GRSE or MASkills run); the other skills are planted harmful or irrelevant skills. grpo/ is the GRSE layout, maskills/ links the same files in the MASkills layout."
+}

@@ -8,11 +8,20 @@
 *.log
 *.out
 *.pkl
+nohup.out
+checkpoints/
+/tmp/
+/cache/
+*.tmp
+*.bak
+*.orig
+*.swp
+*~
 
 # Per-run configs written by the scripts (seed and actor/server substitutions)
 /configs/runtime/
 
-# Benchmark data. Fetch it yourself, see "Data" in README.md.
+# Benchmark data. Download it yourself, see "Benchmark data" in README.md.
 /data/
 /env/
 

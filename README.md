@@ -60,13 +60,13 @@ G rollouts per question under K_t -> group-relative advantages -> critic: credit
 ### Installation
 
 ```bash
-pip install -e ".[language,analysis]"
+pip install -e ".[language,analysis]"     # Python 3.10+
 ```
 
 ### Models
 
-All models are served locally with vLLM. Qwen3.8-27B is the critic and optimizer in every run and
-one of the two actors; Gemma-4-31B is the other actor.
+The open models are served with vLLM (OpenAI-compatible API). Qwen3.8-27B is the critic and
+optimizer in every run and the default actor; Gemma-4-31B is the second open actor.
 
 ```bash
 vllm serve Qwen/Qwen3.8-27B --port 18001 --tensor-parallel-size 2 --max-model-len 65536 \
@@ -75,61 +75,106 @@ vllm serve google/gemma-4-31B-it --port 18002 --tensor-parallel-size 2 --max-mod
   --reasoning-parser gemma4 --default-chat-template-kwargs '{"enable_thinking": false}'
 ```
 
-If the servers run elsewhere, set `QWEN_URL` and `GEMMA_URL` (default `http://localhost:18001/v1`
-and `http://localhost:18002/v1`).
+| Variable | Default | Used for |
+|---|---|---|
+| `QWEN_URL` | `http://localhost:18001/v1` | Qwen3.8 server (every run) |
+| `GEMMA_URL` | `http://localhost:18002/v1` | Gemma server (`--actor gemma`) |
+| `GEMINI_API_KEY` | -- | Gemini 3.8 Flash actor (`--actor gemini`), see below |
+| `MASKILLS_LLM_TIMEOUT` | `600` | seconds per model call |
+
+**Gemini actor.** `--actor gemini` uses Gemini 3.8 Flash as the actor through Google's
+OpenAI-compatible endpoint, with thinking turned off (`configs/llm/gemini-3.8-flash.json`,
+`reasoning_effort: none`). Critic and optimizer remain Qwen3.8, so `QWEN_URL` is still needed.
+Create a key in Google AI Studio (a paid tier is needed for the request rate of the scripts) and
+`export GEMINI_API_KEY=...`. Never put the key in a config file.
 
 ### Benchmark data
 
+The data is not part of the repository. Download it once from the repository root:
+
 ```bash
-python scripts/fetch_hotpotqa.py                                # HotpotQA (distractor, dev set)
-git clone https://github.com/snap-research/locomo env/locomo    # LoCoMo
+python scripts/fetch_hotpotqa.py                                # HotpotQA (distractor dev set) -> env/lang_benchmark/HotPotQA/
+git clone https://github.com/snap-research/locomo env/locomo    # LoCoMo -> env/locomo/
+python scripts/prepare_musique.py                               # MuSiQue-Ans dev set -> env/musique/
+python scripts/prepare_phantomwiki.py                           # PhantomWiki (size 500, seeds 1-3) -> env/phantomwiki/
 ```
+
+`prepare_musique.py` and `prepare_phantomwiki.py` download from the Hugging Face Hub
+(`bdsaglam/musique`, `kilian-group/phantom-wiki-v1`); set `HF_HOME` to choose the cache.
+The splits are fixed in the configs: HotpotQA 100 train / 50 validation / 500 test questions,
+MuSiQue the same (questions 0-99 / 100-149 / 150-649), LoCoMo by conversation (`split_seed`),
+PhantomWiki by universe (seed 1 train, seed 2 validation, seed 3 test; questions with at most
+10 reasoning steps).
 
 ### Train and evaluate one configuration
 
 ```bash
 python -m GRSE.train --config configs/grse/hotpotqa/grse.json --init-skills empty
-python -m GRSE.evaluate --config configs/grse/hotpotqa/test500.json \
+python -m GRSE.evaluate --config configs/grse/hotpotqa/test500.json --temperature 0 \
   --library grse=experiments/grpo/runs/<run>/checkpoints/iter_5 --out eval.json
+```
+
+### Quick check
+
+Every `run_*.sh` script except `run_transfer.sh` takes `--smoke`: one iteration and two or three
+questions per split, written to `*_smoke*` names so real runs are not touched.
+
+```bash
+bash scripts/run_main.sh --smoke --bench hotpotqa --methods "grse maskills" --seeds 42
 ```
 
 ---
 
 ## Experiments
 
-| Experiment | Script | What it runs |
-|---|---|---|
-| Main results | `scripts/run_main.sh` | GRSE, GRSE w/o structure, MASkills on HotpotQA and each LoCoMo category |
-| Single-model baselines | `scripts/run_baselines.sh` | IO, CoT, CoT-SC, Self-Refine (HotpotQA); full context (LoCoMo) |
-| Ablations | `scripts/run_ablation.sh` | G=1, DAPO filter, w/o structure, w/ label |
-| Robustness | `scripts/run_robustness.sh` + `analysis/robustness.py` | repair of a perturbed library; credit for the planted skills |
-| Cross-task transfer | `scripts/run_transfer.sh` + `analysis/transfer.py` | HotpotQA libraries on LoCoMo, LoCoMo multi-hop libraries on HotpotQA |
-| Learned skills | `analysis/learned_skills.py` | answer changes from the empty to the final library; skill types |
+All experiment scripts are in `scripts/` and share `scripts/common.sh`. Each one writes the
+config of every run to `configs/runtime/` (template with seed, actor and server URLs filled in),
+logs to `logs/`, runs to `experiments/`. These directories are created automatically and are
+not tracked. `--actor qwen|gemma|gemini` switches the actor, `--seeds` the runs (GRSE: the
+sampling seed; MASkills: only the repeat number r1-r3), `--smoke` runs the quick check.
 
-`--actor qwen|gemma` selects the actor; `--smoke` runs a quick check (one iteration, a few
-questions) for the main, baseline, ablation and robustness scripts.
+| Paper | Command | Configs |
+|---|---|---|
+| `tab:main-hotpotqa` (HotpotQA, MuSiQue), GRSE / MASkills | `run_main.sh --bench "hotpotqa musique" --methods "grse maskills"` | `configs/grse/{hotpotqa,musique}/` |
+| `tab:main-hotpotqa`, single-model baselines (IO, CoT, CoT-SC, Self-Refine) | `run_baselines.sh --jobs "hotpotqa_prompting musique_prompting"` | -- |
+| `tab:main-locomo`, GRSE / MASkills per category | `run_main.sh --bench locomo --methods "grse maskills"` | `configs/grse/locomo/cat<c>_grse.json` |
+| `tab:main-locomo`, full-context baseline | `run_baselines.sh --jobs locomo_fullcontext` | -- |
+| `tab:main-phantomwiki` | `run_main.sh --bench phantomwiki --methods "grse maskills"` | `configs/grse/phantomwiki/grse.json` |
+| `fig:ablation` / `tab:ablation` (LoCoMo per category) | `run_main.sh --bench locomo --methods grse_wo` and `run_ablation.sh --suites percat` | `configs/grse/locomo/cat<c>_grse_wo_structure.json`, `configs/grse/ablation/cat<c>_{g1,indep_credit,dapo_filter}.json` |
+| HotpotQA, G=4 with independent credit | `run_ablation.sh --suites hotpotqa` | `configs/grse/ablation/hotpotqa_indep_credit.json` |
+| `tab:ablation-shared` (one library for all LoCoMo categories) | `run_ablation.sh --suites mix` | `configs/grse/ablation/mix_*.json` |
+| `tab:robustness`, `tab:credit-planted` | `run_robustness.sh`, then `python analysis/robustness.py` | `configs/grse/robustness/` |
+| `tab:transfer` | `run_transfer.sh` (after the Qwen runs of `run_main.sh` on HotpotQA and LoCoMo), then `python analysis/transfer.py` | -- |
+| `tab:runtime` | wall-clock minutes are in each `logs/*.out` (`done (exit 0, N min)`); actor tokens with `python analysis/token_totals.py <run dir> ...` | -- |
+| `fig:transitions`, `fig:skill-types` | `python analysis/learned_skills.py transitions` / `skill-types` | -- |
+
+Full reproduction, Qwen3.8 actor:
 
 ```bash
-# main results, three seeds per actor
-bash scripts/run_main.sh --actor qwen  --methods "grse grse_wo maskills" --seeds "42 43 44"
-bash scripts/run_main.sh --actor gemma --methods "grse grse_wo maskills" --seeds "42 43 44"
-bash scripts/run_baselines.sh --actor qwen
-
-# ablations (LoCoMo with one shared library, and HotpotQA)
-bash scripts/run_ablation.sh
-
-# robustness: both methods start from a perturbed library (configs/grse/robustness/seeds/)
-bash scripts/run_robustness.sh
-python analysis/robustness.py
-
-# cross-task transfer (needs the Qwen runs of run_main.sh)
-bash scripts/run_transfer.sh
-python analysis/transfer.py
-
-# learned skills
-python analysis/learned_skills.py transitions
-python analysis/learned_skills.py skill-types      # labels each final skill with Qwen3.8
+bash scripts/run_main.sh       --actor qwen --bench "hotpotqa musique locomo phantomwiki" --methods "grse maskills"
+bash scripts/run_main.sh       --actor qwen --bench locomo --methods grse_wo     # ablation row "w/o structure"
+bash scripts/run_baselines.sh  --actor qwen
+bash scripts/run_ablation.sh   --suites "percat hotpotqa mix"
+bash scripts/run_robustness.sh && python analysis/robustness.py
+bash scripts/run_transfer.sh   && python analysis/transfer.py
 ```
+
+Second actor: the same `run_main.sh` and `run_baselines.sh` commands with `--actor gemma`
+(or `--actor gemini`). Single settings, for example one category and one seed:
+
+```bash
+bash scripts/run_main.sh --actor gemma --bench locomo --methods grse --cats 3 --seeds 42
+```
+
+Results:
+
+| Output | Where |
+|---|---|
+| GRSE runs (trajectories, critic outputs, checkpoints `iter_0` ... `iter_5`) | `experiments/grpo/runs/<exp_name>_<time>/` |
+| MASkills runs | `experiments/runs/` |
+| Test-set scores (HotpotQA, MuSiQue, PhantomWiki, baselines, robustness, transfer) | `experiments/eval/*.json` |
+| LoCoMo test scores | in each run directory (the runs test their final library themselves) |
+| Logs | `logs/<bench>_<method>_<actor>_s<seed>.out` |
 
 The trajectories behind the case studies are in `case_studies/`.
 
@@ -147,6 +192,7 @@ A GRSE config is a MASkills config (`base`, `llm`, ...) plus a `grpo` block:
 | `category_analysis` | `false` | Condition the critic on the question category (w/ label ablation) |
 | `group_filter` | `none` | `zero_variance` drops groups whose rewards are all equal (DAPO filter ablation) |
 | `single_rollout` | `false` | One rollout per question, no group contrast (G=1 ablation) |
+| `independent_rollouts` | `false` | G rollouts per question, each sent to the critic as its own group (independent-credit ablation) |
 | `validation_rollouts` | `1` | Executions per validation question in the gate |
 | `seed` / `split_seed` | `42` | Question sampling / LoCoMo conversation split |
 
@@ -159,21 +205,37 @@ Skill-library settings come from MASkills (`base` block): `max_skills_per_agent`
 ## Project Structure
 
 ```
-GRSE/                    GRSE implementation
-├── train.py             entry point (python -m GRSE.train)
-├── evaluate.py          greedy evaluation of saved libraries (python -m GRSE.evaluate)
-├── trainer.py           training loop: grouped rollouts, credit, aggregation, updates, gate
-├── group.py             rollout groups and group-relative advantages
-├── critic.py            group-relative critic
-├── failure_analysis.py  structured failure analysis and its checks
-├── optimizer.py         skill-update operators
-└── config.py            the grpo block
-maskills/                multi-agent framework, HotpotQA and LoCoMo environments (MASkills)
-configs/grse/            experiment configs: hotpotqa/, locomo/, ablation/, robustness/
-configs/llm/             model endpoints
-scripts/                 experiment scripts (run_*.sh), baselines, MASkills baseline runners
-analysis/                analyses of finished runs
-case_studies/            trajectories of the case studies
+GRSE/                      GRSE implementation
+├── train.py               entry point (python -m GRSE.train)
+├── evaluate.py            greedy evaluation of saved libraries (python -m GRSE.evaluate)
+├── trainer.py             training loop: grouped rollouts, credit, aggregation, updates, gate
+├── group.py               rollout groups and group-relative advantages
+├── critic.py              group-relative critic
+├── failure_analysis.py    structured failure analysis and its checks
+├── optimizer.py           skill-update operators
+├── config.py              the grpo block
+└── tests/                 unit tests of GRSE (pytest runs these and tests/)
+maskills/                  multi-agent framework and environments (MASkills): HotpotQA, MuSiQue
+                           (envs/language), LoCoMo, PhantomWiki
+configs/grse/              experiment configs, one file per paper setting
+├── hotpotqa/              grse, grse_wo_structure, test500 (evaluation)
+├── musique/               grse, test500
+├── locomo/                cat<c>_grse, cat<c>_grse_wo_structure (c = 1 multi-hop, 2 temporal,
+│                          3 open-domain, 4 single-hop)
+├── phantomwiki/           grse
+├── ablation/              cat<c>_{g1,indep_credit,dapo_filter}, hotpotqa_indep_credit, mix_*
+└── robustness/            cat4_grse and the corrupt start libraries (seeds/)
+configs/llm/               model endpoints (Qwen3.8, Gemma-4, Gemini 3.8 Flash)
+configs/locomo/, configs/language_task/   MASkills base configs
+scripts/                   run_*.sh experiment scripts, data preparation, baselines,
+                           MASkills runners (train_*.py)
+analysis/                  analyses of finished runs
+case_studies/              trajectories of the case studies
+tests/                     unit tests of maskills/ and the scripts
+# created by the scripts, not tracked:
+env/                       benchmark data
+configs/runtime/           per-run configs
+experiments/ logs/         runs, scores, logs
 ```
 
 ---
