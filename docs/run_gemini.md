@@ -99,10 +99,15 @@ Gemini 高峰期偶尔返回 503，脚本会自动重试，不需要处理。
 - LoCoMo：每个运行目录里的 `metrics/`（GRSE 第 0 轮 = 空技能库，最后一轮 = 最终技能库）
 - PhantomWiki：`experiments/eval/phantomwiki_test_<方法>_gemini_s42.json`
 
-把结果打包发给我们（不包含 key 和数据）：
+把全部结果打包发给我们，包括轨迹（每道题各 agent 的输入输出）、critic 的 credit 和失败分析、每一轮的技能库，
+后续分析学到的技能和案例要用。不包含数据：
 
 ```bash
-tar czf gemini_results.tgz gemini_*.out logs experiments/eval \
-  experiments/grpo/runs/*/{config.json,run_meta.json,metrics,checkpoints} \
-  experiments/runs/*/{config.json,run_meta.json,metrics,checkpoints}
+tar czf gemini_results.tgz gemini_*.out logs experiments configs/runtime
+```
+
+压缩包可能有几个 GB。发送前确认里面没有 key（应输出 `key not found`）：
+
+```bash
+zcat gemini_results.tgz | grep -qaF "$GEMINI_API_KEY" && echo "key found, do not send" || echo "key not found"
 ```
