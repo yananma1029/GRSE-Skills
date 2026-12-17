@@ -1,4 +1,4 @@
-"""MASKILLS_TEST_EVAL selects the test passes of a training run (run_main.sh --actor gemini)."""
+"""MASKILLS_TEST_EVAL selects the test passes of a training run (scripts/run_gemini.sh)."""
 
 from types import SimpleNamespace
 

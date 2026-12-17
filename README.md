@@ -79,18 +79,20 @@ vllm serve google/gemma-4-31B-it --port 18002 --tensor-parallel-size 2 --max-mod
 |---|---|---|
 | `QWEN_URL` | `http://localhost:18001/v1` | Qwen3.8 server (every run) |
 | `GEMMA_URL` | `http://localhost:18002/v1` | Gemma server (`--actor gemma`) |
-| `GEMINI_API_KEY` | -- | Gemini 3.8 Flash actor (`--actor gemini`), see below |
+| `GEMINI_API_KEY` | -- | Gemini 3.8 Flash actor (`scripts/run_gemini.sh`), see below |
 | `MASKILLS_LLM_TIMEOUT` | `600` | seconds per model call |
 
-**Gemini actor.** `--actor gemini` uses Gemini 3.8 Flash as the actor through Google's
+**Gemini actor.** `scripts/run_gemini.sh` uses Gemini 3.8 Flash as the actor through Google's
 OpenAI-compatible endpoint, with thinking turned off (`configs/llm/gemini-3.8-flash.json`,
 `reasoning_effort: none`). Critic and optimizer remain Qwen3.8, so `QWEN_URL` is still needed.
 Create a key in Google AI Studio (a paid tier is needed for the request rate of the scripts) and
 `export GEMINI_API_KEY=...`. Never put the key in a config file.
-Because the API is paid per token, `run_main.sh --actor gemini` tests each library once: training
-is unchanged (5 iterations), but there is no test pass after each iteration and the final
-PhantomWiki library is scored once instead of three times. Run one seed:
-`bash scripts/run_main.sh --actor gemini --seeds 42 --bench "hotpotqa locomo musique phantomwiki"`.
+Because the API is paid per token, the script makes one GRSE and one MASkills run per benchmark
+and tests each library once. Training is the same as in `run_main.sh` (5 iterations), but there
+is no test pass after each iteration and the final PhantomWiki library is scored once instead of
+three times. Start with `bash scripts/run_gemini.sh --smoke`, then
+`bash scripts/run_gemini.sh --bench "hotpotqa locomo musique phantomwiki"` (header of the script
+for the details).
 
 ### Benchmark data
 
@@ -134,7 +136,7 @@ bash scripts/run_main.sh --smoke --bench hotpotqa --methods "grse maskills" --se
 All experiment scripts are in `scripts/` and share `scripts/common.sh`. Each one writes the
 config of every run to `configs/runtime/` (template with seed, actor and server URLs filled in),
 logs to `logs/`, runs to `experiments/`. These directories are created automatically and are
-not tracked. `--actor qwen|gemma|gemini` switches the actor, `--seeds` the runs (GRSE: the
+not tracked. `--actor qwen|gemma` switches the actor, `--seeds` the runs (GRSE: the
 sampling seed; MASkills: only the repeat number r1-r3), `--smoke` runs the quick check.
 
 | Paper | Command | Configs |
@@ -163,8 +165,8 @@ bash scripts/run_robustness.sh && python analysis/robustness.py
 bash scripts/run_transfer.sh   && python analysis/transfer.py
 ```
 
-Second actor: the same `run_main.sh` and `run_baselines.sh` commands with `--actor gemma`
-(or `--actor gemini`). Single settings, for example one category and one seed:
+Second actor: the same `run_main.sh` and `run_baselines.sh` commands with `--actor gemma`;
+Gemini 3.8 Flash: `scripts/run_gemini.sh` (see Models). Single settings, for example one category and one seed:
 
 ```bash
 bash scripts/run_main.sh --actor gemma --bench locomo --methods grse --cats 3 --seeds 42
