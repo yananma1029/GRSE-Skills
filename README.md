@@ -92,7 +92,7 @@ and tests each library once. Training is the same as in `run_main.sh` (5 iterati
 is no test pass after each iteration and the final PhantomWiki library is scored once instead of
 three times. Start with `bash scripts/run_gemini.sh --smoke`, then
 `bash scripts/run_gemini.sh --bench "hotpotqa locomo musique phantomwiki"` (header of the script
-for the details).
+for the details). Step-by-step instructions (in Chinese): [docs/run_gemini.md](docs/run_gemini.md).
 
 ### Benchmark data
 
