@@ -12,6 +12,7 @@ from statistics import fmean
 
 from maskills.core.base import Trajectory
 from maskills.core.policy import AgentPolicy
+from maskills.trainer.monte_carlo import is_test_iteration
 from maskills.trainer.skill_evolution import SkillEvolutionTrainer
 
 from .config import GroupConfig
@@ -280,7 +281,7 @@ class GroupSkillTrainer(SkillEvolutionTrainer):
                       "grpo_zero_variance_groups": sum(not any(g.advantages) for g in groups)})
         with self._eval_sampling():
             stats.update(self._evaluate_final(accepted, iteration, "val"))
-            if getattr(self.config, "eval_test_every_iter", False) or iteration >= self.config.num_iterations:
+            if is_test_iteration(self.config, iteration):
                 stats.update(self._evaluate_final(accepted, iteration, "test"))
         # Save AFTER final evaluation, so checkpoint metrics are complete.
         write_json(self.artifact_root / f"iter_{iteration}" / "updates.json", {

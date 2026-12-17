@@ -32,7 +32,7 @@ from ..core.policy import AgentPolicy
 from ..core.skill_credit import ResidualCredit, SkillCredit, TrajectorySkillCredit
 from ..core.skill_operators import SkillGradient
 from ..core.skills import SkillLibrary
-from .monte_carlo import MonteCarloTrainer
+from .monte_carlo import MonteCarloTrainer, is_test_iteration
 
 
 @dataclass
@@ -165,9 +165,7 @@ class SkillEvolutionTrainer(MonteCarloTrainer):
         val_stats = self._evaluate_on_val_set(accepted, iteration)
         if val_stats:
             stats.update(val_stats)
-        eval_test_every_iter = getattr(self.config, "eval_test_every_iter", False)
-        is_final = iteration >= (self.config.num_iterations or 0)
-        if eval_test_every_iter or is_final:
+        if is_test_iteration(self.config, iteration):
             test_stats = self._evaluate_on_test_set(accepted, iteration)
             if test_stats:
                 stats.update(test_stats)

@@ -87,6 +87,10 @@ OpenAI-compatible endpoint, with thinking turned off (`configs/llm/gemini-3.8-fl
 `reasoning_effort: none`). Critic and optimizer remain Qwen3.8, so `QWEN_URL` is still needed.
 Create a key in Google AI Studio (a paid tier is needed for the request rate of the scripts) and
 `export GEMINI_API_KEY=...`. Never put the key in a config file.
+Because the API is paid per token, `run_main.sh --actor gemini` tests each library once: training
+is unchanged (5 iterations), but there is no test pass after each iteration and the final
+PhantomWiki library is scored once instead of three times. Run one seed:
+`bash scripts/run_main.sh --actor gemini --seeds 42 --bench "hotpotqa locomo musique phantomwiki"`.
 
 ### Benchmark data
 

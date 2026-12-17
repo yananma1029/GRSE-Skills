@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import random
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -20,6 +21,38 @@ from ..store.local import LocalStore
 from ..store.run_logger import RunLogger
 from ..store.trajectory_store import TrajectoryStore
 from .callbacks import Callback
+
+#: ``MASKILLS_TEST_EVAL`` selects the test-set passes made during training; training
+#: itself (rollouts, credit, updates, validation gate) does not depend on it.
+#:   unset       the config's cadence: the empty-skills baseline (iteration 0), then every
+#:               iteration with ``eval_test_every_iter``, otherwise the final one
+#:   first_last  the baseline and the final iteration
+#:   final       the final iteration only
+#:   none        no test pass (the final library is scored by a separate evaluator)
+TEST_EVAL_MODES = ("", "first_last", "final", "none")
+
+
+def _test_eval_mode() -> str:
+    mode = os.environ.get("MASKILLS_TEST_EVAL", "")
+    if mode not in TEST_EVAL_MODES:
+        raise ValueError(f"MASKILLS_TEST_EVAL={mode!r}; expected one of {TEST_EVAL_MODES[1:]} or unset")
+    return mode
+
+
+def baseline_has_test() -> bool:
+    """Whether the empty-skills baseline round scores the test set."""
+    return _test_eval_mode() in ("", "first_last")
+
+
+def is_test_iteration(config, iteration: int) -> bool:
+    """Whether training iteration ``iteration`` (1-indexed) ends with a test pass."""
+    mode = _test_eval_mode()
+    is_final = iteration >= (config.num_iterations or 0)
+    if mode == "none":
+        return False
+    if mode:
+        return is_final
+    return getattr(config, "eval_test_every_iter", False) or is_final
 
 
 class MonteCarloTrainer:
@@ -189,9 +222,7 @@ class MonteCarloTrainer:
         # is False (default) the larger test pool is only swept at the
         # baseline round and at the FINAL training iteration; otherwise
         # every iteration.
-        eval_test_every_iter = getattr(self.config, "eval_test_every_iter", False)
-        is_final = iteration >= (self.config.num_iterations or 0)
-        if eval_test_every_iter or is_final:
+        if is_test_iteration(self.config, iteration):
             test_stats = self._evaluate_on_test_set(new_policies, iteration)
             if test_stats:
                 stats.update(test_stats)
@@ -306,7 +337,8 @@ class MonteCarloTrainer:
         }
         self.run_logger.info(f"{'='*60}\nBaseline round (empty skills, iteration=0)\n{'='*60}")
         val_stats = self._evaluate_on_val_set(empty_policies, iteration=0)
-        test_stats = self._evaluate_on_test_set(empty_policies, iteration=0)
+        test_stats = (self._evaluate_on_test_set(empty_policies, iteration=0)
+                      if baseline_has_test() else {})
         combined = {}
         if val_stats:
             combined.update(val_stats)
