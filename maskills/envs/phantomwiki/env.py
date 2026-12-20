@@ -26,6 +26,10 @@ from ..locomo.task_loader import LocomoTaskLoader
 
 MAX_READ, MAX_INPUT, LOG_CHARS = 10, 45000, 8000
 _TOOL = re.compile(r"<(search|read)>(.*?)</\1>", re.DOTALL | re.IGNORECASE)
+# Gemma often answers in its own call format instead, for example
+# ``<|tool_call>call:read>Ann Lee; Bo Lee</call>`` or ``<|tool_call>call:read{names: ["Ann Lee"]}``.
+_NATIVE_TOOL = re.compile(r"(?:<\|?tool_call\|?>\s*(?:call\s*:)?|<call\s*:)\s*(search|read)\b([^<]*)",
+                          re.IGNORECASE)
 _FINAL = re.compile(r"<final_answer>(.*?)</final_answer>", re.DOTALL | re.IGNORECASE)
 
 ROLES = {
@@ -97,6 +101,29 @@ def read(text, corpus):
     if len(names) > MAX_READ:
         out.append(f"[only the first {MAX_READ} names were read]")
     return "\n\n".join(out) or "No name given."
+
+
+def parse_call(text):
+    """First tool call in a reply: ``(name, argument, reply up to the call)``, or None.
+
+    A call in the model's own format is rewritten with the documented tags, so that the
+    conversation shows the model the expected format.
+    """
+    m = _TOOL.search(text)
+    if m:
+        return m.group(1).lower(), m.group(2).strip(), text[:m.end()]
+    text = text.replace('<|"|>', '"')
+    m = _NATIVE_TOOL.search(text)
+    if not m:
+        return None
+    name, arg = m.group(1).lower(), m.group(2).strip()
+    if arg[:1] in ("{", "("):
+        quoted = re.findall(r'"([^"]+)"', arg)
+        arg = "; ".join(quoted) if quoted else re.sub(r"^\w+\s*:", "", arg.strip("{}() \n"))
+    arg = arg.lstrip(">;:").strip()
+    if arg.count('"') == 2 and arg[0] == arg[-1] == '"':
+        arg = arg[1:-1].strip()
+    return name, arg, f"{text[:m.start()]}<{name}>{arg}</{name}>"
 
 
 def answer_set(text):
@@ -180,10 +207,10 @@ class PhantomWikiEnv(LocomoEnv):
             text = text or ""
             for k in total:
                 total[k] += tokens.get(k, 0)
-            m = _TOOL.search(text) if budget else None
-            if m is None or len(log) > budget:
+            call = parse_call(text) if budget else None
+            if call is None or len(log) > budget:
                 return text, total, log
-            name, arg = m.group(1).lower(), m.group(2).strip()
+            name, arg, reply = call
             if tokens.get("input", 0) > MAX_INPUT:
                 budget = min(budget, len(log))
             if len(log) >= budget:
@@ -194,7 +221,7 @@ class PhantomWikiEnv(LocomoEnv):
                 result = read(arg, corpus)
             log.append({"query": f"{name}: {arg}", "result": result})
             # Text the model wrote after the call (invented results) is dropped.
-            messages += [{"role": "assistant", "content": text[:m.end()]},
+            messages += [{"role": "assistant", "content": reply},
                          {"role": "user", "content": f"<result>\n{result}\n</result>\n"
                           f"({max(0, budget - len(log))} tool calls left)"}]
 
