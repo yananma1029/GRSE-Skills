@@ -170,7 +170,8 @@ def print_transitions(args, root):
             for m, rs in per_method.items():
                 if not rs:
                     continue
-                mean = lambda key: fmean(r[key] for r in rs)
+                def mean(key, rs=rs):
+                    return fmean(r[key] for r in rs)
                 line = (f"  {'GRSE' if m == args.grse else LABELS[m]:26s} {len(rs):4d} {mean('delta'):+6.1f} {mean('D>C'):+6.1f} "
                         f"{mean('W>C'):+6.1f} {mean('C>W'):+6.1f}  {fmean(r['declined'][0] for r in rs):3.0f} -> "
                         f"{fmean(r['declined'][1] for r in rs):3.0f}")
