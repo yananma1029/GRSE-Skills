@@ -75,6 +75,9 @@ vllm serve google/gemma-4-31B-it --port 18002 --tensor-parallel-size 2 --max-mod
   --reasoning-parser gemma4 --default-chat-template-kwargs '{"enable_thinking": false}'
 ```
 
+The PhantomWiki full-context baseline puts the whole test corpus (about 70K tokens) in one prompt:
+serve the actor with `--max-model-len 98304` for that job only (`run_baselines.sh --jobs phantomwiki_fullcontext`).
+
 | Variable | Default | Used for |
 |---|---|---|
 | `QWEN_URL` | `http://localhost:18001/v1` | Qwen3.8 server (every run) |
@@ -143,16 +146,16 @@ sampling seed; MASkills: only the repeat number r1-r3), `--smoke` runs the quick
 |---|---|---|
 | `tab:main-hotpotqa` (HotpotQA, MuSiQue), GRSE / MASkills | `run_main.sh --bench "hotpotqa musique" --methods "grse maskills"` | `configs/grse/{hotpotqa,musique}/` |
 | `tab:main-hotpotqa`, single-model baselines (IO, CoT, CoT-SC, Self-Refine) | `run_baselines.sh --jobs "hotpotqa_prompting musique_prompting"` | -- |
-| `tab:main-locomo`, GRSE / MASkills per category | `run_main.sh --bench locomo --methods "grse maskills"` | `configs/grse/locomo/cat<c>_grse.json` |
-| `tab:main-locomo`, full-context baseline | `run_baselines.sh --jobs locomo_fullcontext` | -- |
-| `tab:main-phantomwiki` | `run_main.sh --bench phantomwiki --methods "grse maskills"` | `configs/grse/phantomwiki/grse.json` |
+| `tab:main-locomo` (LoCoMo per category, PhantomWiki), GRSE / MASkills | `run_main.sh --bench "locomo phantomwiki" --methods "grse maskills"` | `configs/grse/locomo/cat<c>_grse.json`, `configs/grse/phantomwiki/grse.json` |
+| `tab:main-locomo`, full-context baselines | `run_baselines.sh --jobs locomo_fullcontext` and `run_baselines.sh --jobs phantomwiki_fullcontext` (98,304-token server) | -- |
 | `fig:ablation` / `tab:ablation` (LoCoMo per category) | `run_main.sh --bench locomo --methods grse_wo` and `run_ablation.sh --suites percat` | `configs/grse/locomo/cat<c>_grse_wo_structure.json`, `configs/grse/ablation/cat<c>_{g1,indep_credit,dapo_filter}.json` |
 | HotpotQA, G=4 with independent credit | `run_ablation.sh --suites hotpotqa` | `configs/grse/ablation/hotpotqa_indep_credit.json` |
 | `tab:ablation-shared` (one library for all LoCoMo categories) | `run_ablation.sh --suites mix` | `configs/grse/ablation/mix_*.json` |
 | `tab:robustness`, `tab:credit-planted` | `run_robustness.sh`, then `python analysis/robustness.py` | `configs/grse/robustness/` |
 | `tab:transfer` | `run_transfer.sh` (after the Qwen runs of `run_main.sh` on HotpotQA and LoCoMo), then `python analysis/transfer.py` | -- |
 | `tab:runtime` | wall-clock minutes are in each `logs/*.out` (`done (exit 0, N min)`); actor tokens with `python analysis/token_totals.py <run dir> ...` | -- |
-| `fig:transitions`, `fig:skill-types` | `python analysis/learned_skills.py transitions` / `skill-types` | -- |
+| `fig:transitions` (four benchmarks, mean of the three runs) | `python analysis/learned_skills.py transitions` | -- |
+| `fig:skill-types` (first run, both actors, four benchmarks) | `python analysis/learned_skills.py skill-types` | -- |
 
 Full reproduction, Qwen3.8 actor:
 
@@ -160,6 +163,7 @@ Full reproduction, Qwen3.8 actor:
 bash scripts/run_main.sh       --actor qwen --bench "hotpotqa musique locomo phantomwiki" --methods "grse maskills"
 bash scripts/run_main.sh       --actor qwen --bench locomo --methods grse_wo     # ablation row "w/o structure"
 bash scripts/run_baselines.sh  --actor qwen
+bash scripts/run_baselines.sh  --actor qwen --jobs phantomwiki_fullcontext   # server with --max-model-len 98304
 bash scripts/run_ablation.sh   --suites "percat hotpotqa mix"
 bash scripts/run_robustness.sh && python analysis/robustness.py
 bash scripts/run_transfer.sh   && python analysis/transfer.py

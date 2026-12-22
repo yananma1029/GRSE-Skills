@@ -1,22 +1,27 @@
-"""Analysis of the learned skills (first runs, seed 42), from the runs of scripts/run_main.sh.
+"""Analysis of the learned skills, from the runs of scripts/run_main.sh.
 
-    python analysis/learned_skills.py transitions [--root .] [--actors qwen gemma]
+    python analysis/learned_skills.py transitions [--root .] [--actors qwen gemma] [--benches ...] [--seeds 42 43 44]
     python analysis/learned_skills.py skill-types [--root .] [--actors qwen gemma]   # needs QWEN_URL
 
-transitions: F1 change from the empty to the final library. Under each library, a test
-    question is declined (empty or "not mentioned"-style answer), correct (F1 >= 0.5) or wrong.
-    Delta is the change in mean F1 (x100); D>C, W>C and C>W are the contributions to Delta of
-    questions moving from declined to correct, wrong to correct and correct to wrong.
-    Decl.: share of declined answers before -> after. HotpotQA uses the greedy evaluation file
-    of scripts/run_main.sh (its "empty" library); on LoCoMo, each category has its own library
-    and the empty-library answers are iteration 0 of the GRSE run of that category. For LoCoMo,
+transitions (paper Figure fig:transitions): F1 change from the empty to the final library, mean
+    over the three runs. Under each library, a test question is declined (empty or "not
+    mentioned"-style answer), correct (F1 >= 0.5) or wrong. Delta is the change in mean F1 (x100);
+    D>C, W>C and C>W are the contributions to Delta of questions moving from declined to correct,
+    wrong to correct and correct to wrong. Decl.: share of declined answers before -> after.
+    HotpotQA and MuSiQue use the greedy evaluation files of scripts/run_main.sh, with the empty
+    library of the seed-42 GRSE file as the start of every run. On LoCoMo, each category has its
+    own library, and the empty-library answers are iteration 0 of the GRSE run of that category
+    with the same seed. On PhantomWiki, each run's evaluation file scores its empty library once
+    and its final library three times; the first final-library evaluation is used. For LoCoMo,
     the evidence statistics are printed as well: share of questions whose retriever output cites
-    no dialogue turn, and how many declined->correct questions were answered without evidence.
-skill-types: every final skill is labelled by Qwen3.8-27B (temperature 0) with one primary type
-    (format, retrieval, verification, reasoning, abstention, generic) and a specificity score;
-    labels are cached in outputs/analysis/skill_labels.json, keyed by the skill text, so reruns
-    are stable. Prints the share of each type and the mean length (words of description and body);
-    LoCoMo pools the four per-category libraries..
+    no dialogue turn, and how many declined->correct questions (summed over the runs) were
+    answered without evidence.
+skill-types (paper Figure fig:skill-types; first runs, seed 42): every final skill is labelled by
+    Qwen3.8-27B (temperature 0) with one primary type (format, retrieval, verification,
+    reasoning, abstention, generic) and a specificity score; labels are cached in
+    outputs/analysis/skill_labels.json, keyed by the skill text, so reruns are stable. Prints the
+    share of each type and the mean length (words of description and body); LoCoMo pools the
+    four per-category libraries.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import fmean
@@ -77,30 +83,45 @@ def transitions(before, after, keys):
             "declined_to_correct": (len(fixed), sum(not after[q][2] for q in fixed))}
 
 
-def hotpotqa_rows(root, actor, methods):
+FINAL_TAG = re.compile(r"<final_answer>(.*?)</final_answer>", re.DOTALL | re.IGNORECASE)  # as in envs/phantomwiki
+
+
+def passage_rows(root, bench, actor, methods, seed):
+    """HotpotQA / MuSiQue: greedy evaluation files of scripts/run_main.sh. The empty library is
+    scored once, in the seed-42 GRSE file, and is the starting point of every run."""
     def as_tuple(lib):
-        return {q: (s["reward"], abstains(s.get("answer")), None) for q, s in lib.items()}
-    def evals(method):  # written by scripts/run_main.sh; the empty library is in the GRSE file
-        path = root / f"experiments/eval/hotpotqa_test500_{method}_{actor}_s42.json"
+        return {q: (float(s["reward"]), abstains(s.get("answer")), None) for q, s in lib.items()}
+    def evals(method, s):
+        path = root / f"experiments/eval/{bench}_test500_{method}_{actor}_s{s}.json"
         return eval_scores(path) if path.exists() else {}
-    empty = as_tuple(evals("grse")["empty"])
+    base = evals("grse", 42)
+    if "empty" not in base:
+        return
+    empty = as_tuple(base["empty"])
     for m in methods:
-        if m in evals(m):
-            after = as_tuple(evals(m)[m])
+        lib = evals(m, seed).get(m)
+        if lib:
+            after = as_tuple(lib)
             yield m, transitions(empty, after, sorted(set(empty) & set(after)))
 
 
-def locomo_rows(root, actor, methods, grse):
+def locomo_rows(root, actor, methods, grse, seed):
+    """LoCoMo: one library per category; the empty-library answers are iteration 0 of the GRSE
+    run of that category with the same seed (MASkills repeat r<seed - 41> is paired with it)."""
     def as_tuple(answers):
         return {q: (a["f1"], a["abstain"], a["evidence"]) for q, a in answers.items()}
+    if not all((root / "logs" / f"locomo_cat{c}_{m}_{actor}_s{seed}.out").exists()
+               for c in CATEGORIES for m in set(methods) | {grse}):
+        return
     empty, keys = {}, []
     finals = {m: {} for m in methods}
     for c in CATEGORIES:
-        base = as_tuple(test_answers(run_dir(root, f"locomo_cat{c}_{grse}_{actor}_s42.out"), 0))
+        base = {f"{c}/{q}": v for q, v in as_tuple(test_answers(run_dir(root, f"locomo_cat{c}_{grse}_{actor}_s{seed}.out"), 0)).items()}
         empty.update(base)
         cat_keys = set(base)
         for m in methods:
-            final = as_tuple(test_answers(run_dir(root, f"locomo_cat{c}_{m}_{actor}_s42.out"), FINAL_ITER))
+            final = {f"{c}/{q}": v for q, v in
+                     as_tuple(test_answers(run_dir(root, f"locomo_cat{c}_{m}_{actor}_s{seed}.out"), FINAL_ITER)).items()}
             finals[m].update(final)
             cat_keys &= set(final)
         keys += sorted(cat_keys)
@@ -108,20 +129,57 @@ def locomo_rows(root, actor, methods, grse):
         yield m, transitions(empty, finals[m], keys)
 
 
+def phantomwiki_rows(root, actor, methods, seed):
+    """PhantomWiki: each evaluation file scores the run's empty library once and its final library
+    three times; the first of the three greedy evaluations is used. Declined is judged on the text
+    inside the final-answer tags (no tag: declined)."""
+    def as_tuple(lib):
+        out = {}
+        for q, s in lib.items():
+            tagged = FINAL_TAG.findall(s.get("answer") or "")
+            out[q] = (float(s["reward"]), abstains(tagged[-1].strip() if tagged else ""), None)
+        return out
+    for m in methods:
+        path = root / f"experiments/eval/phantomwiki_test_{m}_{actor}_s{seed}.json"
+        if not path.exists():
+            continue
+        libs = eval_scores(path)
+        empty, after = as_tuple(libs[f"empty_{m}_{actor}_s{seed}"]), as_tuple(libs[f"{m}_{actor}_s{seed}_p1"])
+        yield m, transitions(empty, after, sorted(set(empty) & set(after)))
+
+
 def print_transitions(args, root):
     methods = ["maskills", args.grse]
-    print(f"{'':28s} {'n':>4s} {'Delta':>6s} {'D>C':>6s} {'W>C':>6s} {'C>W':>6s}  Decl.(%)   No evid.(%)  D>C (no evid.)")
-    for bench in ("hotpotqa", "locomo"):
+    print(f"Mean over the runs found (seeds {' '.join(map(str, args.seeds))}); D>C (no evid.) sums the runs.")
+    print(f"{'':28s} {'runs':>4s} {'Delta':>6s} {'D>C':>6s} {'W>C':>6s} {'C>W':>6s}  Decl.(%)   No evid.(%)  D>C (no evid.)  Delta per run")
+    for bench in args.benches:
         for actor in args.actors:
-            rows = hotpotqa_rows(root, actor, methods) if bench == "hotpotqa" else locomo_rows(root, actor, methods, args.grse)
+            per_method = {m: [] for m in methods}
+            for seed in args.seeds:
+                if bench in ("hotpotqa", "musique"):
+                    rows = passage_rows(root, bench, actor, methods, seed)
+                elif bench == "locomo":
+                    rows = locomo_rows(root, actor, methods, args.grse, seed)
+                else:
+                    rows = phantomwiki_rows(root, actor, methods, seed)
+                for m, r in rows:
+                    per_method[m].append(r)
+            if not any(per_method.values()):
+                continue
             print(f"{bench}, {actor}")
-            for m, r in rows:
-                line = (f"  {'GRSE' if m == args.grse else LABELS[m]:26s} {r['n']:4d} {r['delta']:+6.1f} {r['D>C']:+6.1f} {r['W>C']:+6.1f} "
-                        f"{r['C>W']:+6.1f}  {r['declined'][0]:3.0f} -> {r['declined'][1]:3.0f}")
-                if r["no_evidence"]:
-                    line += (f"   {r['no_evidence'][0]:3.0f} -> {r['no_evidence'][1]:3.0f}   "
-                             f"{r['declined_to_correct'][0]} ({r['declined_to_correct'][1]})")
-                print(line)
+            for m, rs in per_method.items():
+                if not rs:
+                    continue
+                mean = lambda key: fmean(r[key] for r in rs)
+                line = (f"  {'GRSE' if m == args.grse else LABELS[m]:26s} {len(rs):4d} {mean('delta'):+6.1f} {mean('D>C'):+6.1f} "
+                        f"{mean('W>C'):+6.1f} {mean('C>W'):+6.1f}  {fmean(r['declined'][0] for r in rs):3.0f} -> "
+                        f"{fmean(r['declined'][1] for r in rs):3.0f}")
+                if all(r["no_evidence"] for r in rs):
+                    line += (f"   {fmean(r['no_evidence'][0] for r in rs):3.0f} -> {fmean(r['no_evidence'][1] for r in rs):3.0f}   "
+                             f"{sum(r['declined_to_correct'][0] for r in rs):5d} ({sum(r['declined_to_correct'][1] for r in rs)})")
+                else:
+                    line += " " * 27
+                print(line + "  " + " ".join(f"{r['delta']:+.1f}" for r in rs))
 
 
 # ── skill types ─────────────────────────────────────────────────────────
@@ -162,7 +220,8 @@ def print_skill_types(args, root):
     groups = defaultdict(list)
     for actor in args.actors:
         for m in LABELS:
-            logs = [f"hotpotqa_{m}_{actor}_s42.out"] + [f"locomo_cat{c}_{m}_{actor}_s42.out" for c in CATEGORIES]
+            logs = ([f"{b}_{m}_{actor}_s42.out" for b in ("hotpotqa", "musique", "phantomwiki")]
+                    + [f"locomo_cat{c}_{m}_{actor}_s42.out" for c in CATEGORIES])
             for log in logs:
                 if not (root / "logs" / log).exists():
                     continue
@@ -187,6 +246,10 @@ def main():
     p.add_argument("--actors", nargs="+", default=["qwen", "gemma"])
     p.add_argument("--grse", default="grse", choices=["grse_wo", "grse"],
                    help="GRSE variant for the transitions")
+    p.add_argument("--benches", nargs="+", default=["hotpotqa", "musique", "locomo", "phantomwiki"],
+                   choices=["hotpotqa", "musique", "locomo", "phantomwiki"], help="benchmarks for the transitions")
+    p.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44],
+                   help="runs averaged in the transitions (GRSE seed; MASkills repeat r<seed - 41>)")
     args = p.parse_args()
     root = Path(args.root)
     (print_transitions if args.analysis == "transitions" else print_skill_types)(args, root)
