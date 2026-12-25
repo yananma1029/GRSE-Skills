@@ -19,7 +19,7 @@ from .trainer import GroupSkillTrainer
 
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default="configs/grse/hotpotqa/grse_wo_structure.json")
+    parser.add_argument("--config", default="configs/grse/hotpotqa/grse.json")
     parser.add_argument("--init-skills", default="empty", help="empty or root/agent_N/skill_id/SKILL.md")
     parser.add_argument("--output", help="Override experiment_dir")
     parser.add_argument("--resume-run-id", help="Continue a run under output/runs, with identical config")

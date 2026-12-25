@@ -1,45 +1,52 @@
-# LOCOMO split statistics
+# LoCoMo split statistics
 
-Split by **conversation**, 2/2/6 (train/val/test), `split_seed=42`, with the
-adversarial questions (category 5) removed.
+LoCoMo is split by **conversation** with `split_seed=42`, so train, validation and test never
+share a conversation. The adversarial questions (category 5) are removed.
 
-Entry point: `LocomoExperiment.setup_conversation_split(n_train=2, n_val=2, n_test=6, seed=42)`
-— what `scripts/run_locomo_percat_evolution.py` and `scripts/eval_topology.py`
-call. Pass a different `seed` to resample.
+Entry point: `LocomoTaskLoader.split_by_conversation(n_train=2, n_val=2, n_test=6, seed=42)`,
+called with the `conversation_split` of each config (`[2, 2, 6]` in every LoCoMo config).
+The conversations are shuffled after the category filter is applied, so the split depends on
+which conversations contain the selected categories:
 
-## Set sizes
+- Multi-hop, temporal, single-hop and Mix: all ten conversations qualify, and all of these
+  settings share one split.
+- Open-domain: conv-30 has no open-domain question. Nine conversations remain, the shuffle gives
+  a different split, and the test set holds five conversations (2/2/5).
 
-| split | conversations | QA items | per conversation |
+## Per-category settings (one category per run)
+
+| category | train | val | test | test conversations |
+|---|---:|---:|---:|---|
+| 1 multi-hop | 58 | 68 | 156 | conv-26, 30, 43, 44, 47, 50 |
+| 2 temporal | 82 | 60 | 179 | conv-26, 30, 43, 44, 47, 50 |
+| 3 open-domain | 24 | 20 | 52 | conv-26, 41, 42, 47, 50 |
+| 4 single-hop | 229 | 159 | 453 | conv-26, 30, 43, 44, 47, 50 |
+
+Train and validation conversations: conv-42, conv-48 and conv-41, conv-49 for multi-hop, temporal
+and single-hop; conv-43, conv-48 and conv-44, conv-49 for open-domain.
+
+## Mix (categories 1-4 in one run)
+
+| split | conversations | questions | per conversation |
 |---|---:|---:|---|
-| **train** | 2 | 390 | conv-42=199, conv-48=191 |
-| **val** | 2 | 308 | conv-41=152, conv-49=156 |
-| **test** | 6 | 842 | conv-26=152, conv-30=81, conv-43=178, conv-44=123, conv-47=150, conv-50=158 |
-| **total** | 10 | 1540 | |
+| train | 2 | 390 | conv-42=199, conv-48=191 |
+| val | 2 | 308 | conv-41=152, conv-49=156 |
+| test | 6 | 842 | conv-26=152, conv-30=81, conv-43=178, conv-44=123, conv-47=150, conv-50=158 |
 
-By QA count that works out to **25.3% / 20.0% / 54.7%** — not exactly 2:2:6,
-because conversations differ in how many questions they carry. By conversation
-count it is exactly 2:2:6.
+| category | train | val | test |
+|---|---:|---:|---:|
+| 1 multi-hop | 58 | 68 | 156 |
+| 2 temporal | 82 | 60 | 179 |
+| 3 open-domain | 21 | 21 | 54 |
+| 4 single-hop | 229 | 159 | 453 |
 
-## Category distribution (share within each split in parentheses)
-
-| category | train | val | test | total |
-|---|---|---|---|---:|
-| 1 multi-hop | 58 (14.9%) | 68 (22.1%) | 156 (18.5%) | 282 |
-| 2 temporal | 82 (21.0%) | 60 (19.5%) | 179 (21.3%) | 321 |
-| 3 open-domain | 21 (5.4%) | 21 (6.8%) | 54 (6.4%) | 96 |
-| 4 single-hop | 229 (58.7%) | 159 (51.6%) | 453 (53.8%) | 841 |
-| **total** | **390** | **308** | **842** | **1540** |
+The open-domain counts differ from the per-category setting because Mix uses the shared
+ten-conversation split.
 
 ## Notes
 
-- The three splits share no conversations, so there is no leakage between them.
-- All four categories appear in every split at roughly stable proportions:
-  single-hop dominates (~52–59%), open-domain is the thinnest (~5–7%).
-- **Category 3 (open-domain) is thin** — 21 items each in train and val, 54 in
-  test. Per-category F1 is high-variance there, so read it together with
-  `catX_n` rather than on its own.
-- Train is only 390 items across 2 conversations (conv-42 and conv-48, the two
-  with the most QA), so a skill library can overfit to those two speakers'
-  personas and style.
-- The adversarial category 5 (446 items) is dropped entirely and takes part in
-  no split.
+- Open-domain is the smallest category (52 test questions in its own setting), so its F1 varies
+  more across runs than the other categories.
+- Train covers only two conversations, so a skill library can fit those two speakers' personas
+  and style.
+- Category 5 (446 adversarial questions) takes part in no split.
