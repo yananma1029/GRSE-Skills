@@ -6,7 +6,6 @@
 #   bash scripts/run_main.sh --actor qwen  --bench "hotpotqa musique locomo phantomwiki" --methods "grse maskills"
 #   bash scripts/run_main.sh --actor gemma --bench locomo --methods grse --seeds 42 --cats "1 4"
 #   bash scripts/run_main.sh --smoke --bench hotpotqa --methods grse --seeds 42   # 1 iteration, a few questions
-# The Gemini 3.8 Flash actor (paid API, one run per method) has its own script, scripts/run_gemini.sh.
 #
 # Methods: grse, maskills, and grse_wo (GRSE w/o structured failure analysis; the "w/o structure"
 # row of the ablation table, run by scripts/run_ablation.sh).
@@ -33,7 +32,6 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option $1"; exit 1 ;;
   esac
 done
-[ "$ACTOR" = gemini ] && { echo "use scripts/run_gemini.sh for the Gemini actor"; exit 1; }
 check_server "$QWEN_URL"; check_actor "$ACTOR"
 QWEN=$(llm_config qwen); ACTOR_LLM=$(llm_config "$ACTOR")
 # The Qwen MASkills runs take the optimizer from --actor-model; other actors keep Qwen as optimizer.

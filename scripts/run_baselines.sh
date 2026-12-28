@@ -5,7 +5,7 @@
 #   locomo_fullcontext   LoCoMo full-context baseline, every category
 #   phantomwiki_fullcontext  PhantomWiki full-context baseline: all articles of the test world in one
 #                        prompt (about 70K tokens). Serve the actor with --max-model-len 98304 for it.
-# Switch the actor with --actor qwen|gemma|gemini.
+# Switch the actor with --actor qwen|gemma.
 #
 #   bash scripts/run_baselines.sh --actor qwen --jobs "hotpotqa_prompting musique_prompting locomo_fullcontext"
 #   bash scripts/run_baselines.sh --actor qwen --jobs phantomwiki_fullcontext   # 98,304-token server

@@ -82,20 +82,7 @@ serve the actor with `--max-model-len 98304` for that job only (`run_baselines.s
 |---|---|---|
 | `QWEN_URL` | `http://localhost:18001/v1` | Qwen3.8 server (every run) |
 | `GEMMA_URL` | `http://localhost:18002/v1` | Gemma server (`--actor gemma`) |
-| `GEMINI_API_KEY` | -- | Gemini 3.8 Flash actor (`scripts/run_gemini.sh`), see below |
 | `MASKILLS_LLM_TIMEOUT` | `600` | seconds per model call |
-
-**Gemini actor.** `scripts/run_gemini.sh` uses Gemini 3.8 Flash as the actor through Google's
-OpenAI-compatible endpoint, with thinking turned off (`configs/llm/gemini-3.8-flash.json`,
-`reasoning_effort: none`). Critic and optimizer remain Qwen3.8, so `QWEN_URL` is still needed.
-Create a key in Google AI Studio (a paid tier is needed for the request rate of the scripts) and
-`export GEMINI_API_KEY=...`. Never put the key in a config file.
-Because the API is paid per token, the script makes one GRSE and one MASkills run per benchmark
-and tests each library once. Training is the same as in `run_main.sh` (5 iterations), but there
-is no test pass after each iteration and the final PhantomWiki library is scored once instead of
-three times. Start with `bash scripts/run_gemini.sh --smoke`, then
-`bash scripts/run_gemini.sh --bench "hotpotqa locomo musique phantomwiki"` (header of the script
-for the details).
 
 ### Benchmark data
 
@@ -169,8 +156,8 @@ bash scripts/run_robustness.sh && python analysis/robustness.py
 bash scripts/run_transfer.sh   && python analysis/transfer.py
 ```
 
-Second actor: the same `run_main.sh` and `run_baselines.sh` commands with `--actor gemma`;
-Gemini 3.8 Flash: `scripts/run_gemini.sh` (see Models). Single settings, for example one category and one seed:
+Second actor: the same `run_main.sh` and `run_baselines.sh` commands with `--actor gemma`.
+Single settings, for example one category and one seed:
 
 ```bash
 bash scripts/run_main.sh --actor gemma --bench locomo --methods grse --cats 3 --seeds 42
@@ -235,7 +222,7 @@ configs/grse/              experiment configs, one file per paper setting
 ├── phantomwiki/           grse
 ├── ablation/              cat<c>_{g1,indep_credit,dapo_filter}, hotpotqa_indep_credit, mix_*
 └── robustness/            cat4_grse and the corrupt start libraries (seeds/)
-configs/llm/               model endpoints (Qwen3.8, Gemma-4, Gemini 3.8 Flash)
+configs/llm/               model endpoints (Qwen3.8, Gemma-4)
 configs/locomo/, configs/language_task/   MASkills base configs
 scripts/                   run_*.sh experiment scripts, data preparation, baselines,
                            MASkills runners (train_*.py)
