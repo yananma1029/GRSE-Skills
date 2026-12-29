@@ -6,19 +6,16 @@
 #               indep_credit  G=4 rollouts, each credited on its own (configs/grse/ablation/cat<c>_indep_credit.json)
 #               dapo_filter   only groups with differing rewards go to the critic (cat<c>_dapo_filter.json)
 #   hotpotqa  G=4 with independent credit on HotpotQA, three runs, scored on the 500 test questions
-#   mix       tab:ablation-shared, one library shared by the four LoCoMo categories, one run (seed 42):
-#               mix_grse mix_wo_structure mix_g1 mix_dapo_filter mix_with_label mix_maskills
 #
-#   bash scripts/run_ablation.sh --suites "percat hotpotqa mix"
+#   bash scripts/run_ablation.sh --suites "percat hotpotqa"
 #   bash scripts/run_ablation.sh --suites percat --variants "g1 indep_credit" --cats "1 2" --seeds 42
-#   bash scripts/run_ablation.sh --smoke --suites mix --variants mix_g1
+#   bash scripts/run_ablation.sh --smoke --suites percat --variants g1 --cats 1 --seeds 42
 #
-# LoCoMo runs test their final library on the test split themselves (per category: that
-# category's test questions; mix: all 842). HotpotQA runs are scored into
+# LoCoMo runs test their final library on their category's test questions themselves. HotpotQA runs are scored into
 # experiments/eval/hotpotqa_test500_indep_credit_qwen_s<seed>.json.
 
 source "$(dirname "$0")/common.sh"
-SUITES="percat hotpotqa mix"; VARIANTS=""; SEEDS=""; CATS="1 2 3 4"; SMOKE=0
+SUITES="percat hotpotqa"; VARIANTS=""; SEEDS=""; CATS="1 2 3 4"; SMOKE=0
 while [ $# -gt 0 ]; do
   case $1 in
     --suites) SUITES=$2; shift 2 ;;
@@ -62,21 +59,6 @@ for suite in $SUITES; do
           python -m GRSE.evaluate --config "$(run_config configs/grse/hotpotqa/test500.json "$seed" qwen "$SMOKE")" \
             --temperature 0 --library "indep_credit=$final" \
             --out "experiments/eval/hotpotqa_test500_indep_credit_qwen_s$seed$SMK.json"
-      done ;;
-    mix)
-      for seed in ${SEEDS:-42}; do
-        for v in ${VARIANTS:-mix_grse mix_wo_structure mix_g1 mix_dapo_filter mix_with_label mix_maskills}; do
-          case $v in
-            mix_maskills)
-              size=(); [ "$SMOKE" = 1 ] && size=(--iters 1 --train-per-iter 2 --n-val 2 --n-test 3)
-              run "ablation_mix_maskills_r$((seed - 41))$SMK.out" \
-                python scripts/train_locomo_all.py --format-repair --model "$QWEN" "${size[@]}" \
-                  --tag "mix_maskills_r$((seed - 41))$SMK" ;;
-            *)
-              [ -f "configs/grse/ablation/$v.json" ] || { echo "unknown variant $v"; continue; }
-              grse_run "ablation_$v" "configs/grse/ablation/$v.json" "$seed" ;;
-          esac
-        done
       done ;;
     *) echo "unknown suite $suite" ;;
   esac

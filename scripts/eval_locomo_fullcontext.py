@@ -65,8 +65,7 @@ def main(argv=None):
     p.add_argument("--config-template", default="configs/grse/locomo/cat{}_grse_wo_structure.json",
                    help="per-category GRSE config that defines the test split")
     p.add_argument("--config", default="",
-                   help="one config for all categories (e.g. the shared-library split "
-                        "configs/grse/ablation/mix_wo_structure.json); its test questions are filtered by --categories")
+                   help="one config for all categories; its test questions are filtered by --categories")
     p.add_argument("--name", default="fullcontext")
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--limit", type=int, default=0, help="first N questions per category (smoke test)")

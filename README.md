@@ -137,7 +137,6 @@ sampling seed; MASkills: only the repeat number r1-r3), `--smoke` runs the quick
 | `tab:main-locomo`, full-context baselines | `run_baselines.sh --jobs locomo_fullcontext` and `run_baselines.sh --jobs phantomwiki_fullcontext` (98,304-token server) | -- |
 | `fig:ablation` / `tab:ablation` (LoCoMo per category) | `run_main.sh --bench locomo --methods grse_wo` and `run_ablation.sh --suites percat` | `configs/grse/locomo/cat<c>_grse_wo_structure.json`, `configs/grse/ablation/cat<c>_{g1,indep_credit,dapo_filter}.json` |
 | HotpotQA, G=4 with independent credit | `run_ablation.sh --suites hotpotqa` | `configs/grse/ablation/hotpotqa_indep_credit.json` |
-| `tab:ablation-shared` (one library for all LoCoMo categories) | `run_ablation.sh --suites mix` | `configs/grse/ablation/mix_*.json` |
 | `tab:robustness`, `tab:credit-planted` | `run_robustness.sh`, then `python analysis/robustness.py` | `configs/grse/robustness/` |
 | `tab:transfer` | `run_transfer.sh` (after the Qwen runs of `run_main.sh` on HotpotQA and LoCoMo), then `python analysis/transfer.py` | -- |
 | `tab:runtime` | wall-clock minutes are in each `logs/*.out` (`done (exit 0, N min)`); actor tokens with `python analysis/token_totals.py <run dir> ...` | -- |
@@ -151,7 +150,7 @@ bash scripts/run_main.sh       --actor qwen --bench "hotpotqa musique locomo pha
 bash scripts/run_main.sh       --actor qwen --bench locomo --methods grse_wo     # ablation row "w/o structure"
 bash scripts/run_baselines.sh  --actor qwen
 bash scripts/run_baselines.sh  --actor qwen --jobs phantomwiki_fullcontext   # server with --max-model-len 98304
-bash scripts/run_ablation.sh   --suites "percat hotpotqa mix"
+bash scripts/run_ablation.sh   --suites "percat hotpotqa"
 bash scripts/run_robustness.sh && python analysis/robustness.py
 bash scripts/run_transfer.sh   && python analysis/transfer.py
 ```
@@ -220,7 +219,7 @@ configs/grse/              experiment configs, one file per paper setting
 ├── locomo/                cat<c>_grse, cat<c>_grse_wo_structure (c = 1 multi-hop, 2 temporal,
 │                          3 open-domain, 4 single-hop)
 ├── phantomwiki/           grse
-├── ablation/              cat<c>_{g1,indep_credit,dapo_filter}, hotpotqa_indep_credit, mix_*
+├── ablation/              cat<c>_{g1,indep_credit,dapo_filter}, hotpotqa_indep_credit
 └── robustness/            cat4_grse and the corrupt start libraries (seeds/)
 configs/llm/               model endpoints (Qwen3.8, Gemma-4)
 configs/locomo/, configs/language_task/   MASkills base configs
