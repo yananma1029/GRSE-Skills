@@ -140,7 +140,6 @@ sampling seed; MASkills: only the repeat number r1-r3), `--smoke` runs the quick
 | `tab:robustness`, `tab:credit-planted` | `run_robustness.sh`, then `python analysis/robustness.py` | `configs/grse/robustness/` |
 | `tab:transfer` | `run_transfer.sh` (after the Qwen runs of `run_main.sh` on HotpotQA and LoCoMo), then `python analysis/transfer.py` | -- |
 | `tab:runtime` | wall-clock minutes are in each `logs/*.out` (`done (exit 0, N min)`); actor tokens with `python analysis/token_totals.py <run dir> ...` | -- |
-| `tab:paired` (per-run F1 and 95% intervals for the GRSE minus MASkills gap) | `python analysis/paired_intervals.py` (after `run_main.sh`, both actors) | -- |
 | `fig:transitions` (four benchmarks, mean of the three runs) | `python analysis/learned_skills.py transitions` | -- |
 | `fig:skill-types` (first run, both actors, four benchmarks) | `python analysis/learned_skills.py skill-types` | -- |
 
